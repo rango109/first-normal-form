@@ -1,5 +1,7 @@
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
@@ -18,8 +20,10 @@ public final class TsvUtil {
     /** 出力の改行文字。OSによらず同じ出力になるよう LF に固定する。 */
     public static final String LINE_SEPARATOR = "\n";
 
-    /** ASCII印字可能文字の範囲(0x20-0x7e)。 */
+    /** ASCII印字可能文字の範囲(0x20-0x7e)の下限。 */
     private static final char MIN_PRINTABLE = 0x20;
+
+    /** ASCII印字可能文字の範囲(0x20-0x7e)の上限。 */
     private static final char MAX_PRINTABLE = 0x7e;
 
     /**
@@ -46,13 +50,19 @@ public final class TsvUtil {
     /**
      * 標準出力へ書くためのライターを開く。
      *
+     * System.out を使わず、標準出力のファイル記述子を直接開いている。
+     * System.out (PrintStream) は書き込みの失敗を例外にせず内部に隠すため、
+     * 出力先が閉じられた場合やディスクに空きがない場合でも、呼び出し側が失敗に
+     * 気づけない。直接開けば、失敗が IOException として呼び出し側に届く。
+     *
      * 出力する文字は検証済みのASCII文字だけなので、文字コードは US-ASCII とする。
      *
      * @return 標準出力のライター
      */
     public static BufferedWriter openStdout() {
         return new BufferedWriter(
-                new OutputStreamWriter(System.out, StandardCharsets.US_ASCII));
+                new OutputStreamWriter(new FileOutputStream(FileDescriptor.out),
+                        StandardCharsets.US_ASCII));
     }
 
     /**
@@ -79,6 +89,7 @@ public final class TsvUtil {
      */
     public static void validateCell(String cell, int maxLength, int lineNumber)
             throws TsvFormatException {
+        // セルの文字数が上限を超えている場合はエラーとする。
         if (cell.length() > maxLength) {
             throw new TsvFormatException(lineNumber,
                     "cell has " + cell.length() + " characters (max " + maxLength + ")");
@@ -87,6 +98,8 @@ public final class TsvUtil {
         // セルの全ての文字が、ASCII印字可能文字(0x20-0x7e)であることを確認する。
         for (int i = 0; i < cell.length(); i++) {
             char c = cell.charAt(i);
+
+            // 範囲外の文字が1つでもあればエラーとし、その文字コードを知らせる。
             if (c < MIN_PRINTABLE || c > MAX_PRINTABLE) {
                 throw new TsvFormatException(lineNumber,
                         "cell contains a non-printable or non-ASCII character (0x"

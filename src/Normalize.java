@@ -117,6 +117,8 @@ public class Normalize {
 
             // -1 を指定して、"a:" のような末尾の空の値を捨てさせない。
             String[] values = cells[column].split(TsvUtil.VALUE_SEPARATOR, -1);
+
+            // 1つのセルの値の数が上限を超えている場合はエラーとする。
             if (values.length > MAX_VALUES_PER_CELL) {
                 throw new TsvFormatException(lineNumber,
                         "cell has " + values.length + " values (max "

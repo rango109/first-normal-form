@@ -83,11 +83,14 @@ public class Denormalize {
         // 入力の終わりまで、1行ずつ「検証 → キーのグループに値を追加」を行う。
         while ((line = reader.readLine()) != null) {
             lineNumber++;
+
+            // 行数が上限を超えた時点でエラーとする。(残りの行は読まない。)
             if (lineNumber > MAX_LINES) {
                 throw new TsvFormatException(lineNumber,
                         "too many lines (max " + MAX_LINES + ")");
             }
 
+            // 列数が2(キーと値)でない行はエラーとする。
             String[] cells = TsvUtil.splitColumns(line);
             if (cells.length != COLUMNS) {
                 throw new TsvFormatException(lineNumber,
@@ -106,6 +109,8 @@ public class Denormalize {
                 valuesByKey.put(key, values);
             }
 
+            // すでに上限の数の値があるキーに、さらに値を追加しようとした場合は
+            // エラーとする。
             if (values.size() == MAX_VALUES_PER_KEY) {
                 throw new TsvFormatException(lineNumber,
                         "key \"" + key + "\" has more than "
@@ -133,6 +138,7 @@ public class Denormalize {
             throws TsvFormatException {
         TsvUtil.validateCell(cell, MAX_CELL_LENGTH, lineNumber);
 
+        // 半角コロンを含むセルはエラーとする。(理由は上の【仕様からの逸脱】を参照。)
         if (cell.contains(TsvUtil.VALUE_SEPARATOR)) {
             throw new TsvFormatException(lineNumber,
                     "cell contains ':' which cannot be restored by Normalize");
